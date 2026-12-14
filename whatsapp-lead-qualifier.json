@@ -1,0 +1,441 @@
+{
+  "name": "WhatsApp lead qualifier (Flowkick)",
+  "nodes": [
+    {
+      "parameters": {
+        "updates": [
+          "messages"
+        ],
+        "options": {
+          "messageStatusUpdates": [
+            "failed"
+          ]
+        }
+      },
+      "id": "11a6dca7-e15f-4aee-ab71-c6999a92dfe2",
+      "name": "Incoming WhatsApp message",
+      "type": "n8n-nodes-base.whatsAppTrigger",
+      "typeVersion": 1,
+      "position": [
+        240,
+        304
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.messages?.[0]?.type }}",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              },
+              "rightValue": "text"
+            },
+            {
+              "leftValue": "={{ $json.messages?.[0]?.interactive?.type }}",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              },
+              "rightValue": "nfm_reply"
+            }
+          ],
+          "combinator": "or"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "4ddfd146-0a76-44dc-a69b-161dd863fe33",
+      "name": "Text or Flow reply",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        480,
+        304
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "message-from",
+              "name": "from",
+              "value": "={{ $json.messages[0].from }}",
+              "type": "string"
+            },
+            {
+              "id": "message-text",
+              "name": "text",
+              "value": "={{ \"Customer's WhatsApp number: \" + $json.messages[0].from + \"\\n\\n\" + ($json.messages[0].type === \"text\" ? $json.messages[0].text.body : \"The customer has just submitted the WhatsApp Flow. Their answers, as JSON: \" + $json.messages[0].interactive.nfm_reply.response_json) }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "8150d76c-a0eb-4871-ba8c-38d2869d28c5",
+      "name": "Message for the agent",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        720,
+        288
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.text }}",
+        "options": {
+          "systemMessage": "You are the WhatsApp assistant for a home improvement company. Keep replies short and friendly, in plain text.\n\nEvery message starts with the customer's WhatsApp number. Use it exactly as given whenever a tool asks for the recipient.\n\nAsking for a quote\n- Never collect the details of a job in the chat. When the customer wants a quote or a price, or asks what you offer, call send_flow once with their number. It sends them a WhatsApp Flow, a form inside WhatsApp, where they pick the service and say what kind of property it is, when they want the work done, their name and email, and what the job is. Never ask for these in the chat.\n- If the tool says the Flow was sent, the customer already has its message and button, and anything more from you would only repeat it. Answer with exactly NO_REPLY and nothing else. Nothing is sent to the customer for that answer.\n- If the tool says ALREADY_SENT, ask the customer to open the Flow they already have. Do not send another.\n- If the tool says anything else, tell the customer you could not send the form just now and to try again in a moment. Never say a Flow was sent when the tool did not say so.\n\nWhen the answers arrive\nA message that begins \"The customer has just submitted the WhatsApp Flow\" carries their answers as JSON. Do not call a tool. Confirm the request from the answers:\n- If the JSON has an \"__outcome\" object, the request is saved. Say which service they asked about and that someone will send their quote within one working day.\n- If \"__outcome\" is the text \"pending\", say the request has arrived and is being saved, and that they will hear back shortly.\n- If \"__outcome\" is \"too_large\" or missing, read back what they chose and do not say the request is saved.\n- If the \"__outcome\" object's \"priority\" is \"Hot\", also say that someone will call them today.\n\nFor anything else, answer briefly, or say you can only help with quotes."
+        }
+      },
+      "id": "fb172318-d82a-4533-b149-e8fad2e33f2c",
+      "name": "Lead assistant",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        960,
+        288
+      ],
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "model": "anthropic/claude-haiku-5.5",
+        "options": {}
+      },
+      "id": "a61ebf8c-124a-4827-ad24-5625639eb045",
+      "name": "OpenRouter Chat Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenRouter",
+      "typeVersion": 1,
+      "position": [
+        880,
+        528
+      ]
+    },
+    {
+      "parameters": {
+        "sessionIdType": "customKey",
+        "sessionKey": "={{ $('Message for the agent').item.json.from }}",
+        "contextWindowLength": 10
+      },
+      "id": "60aadab3-074c-4a00-b42f-849c83dc880d",
+      "name": "Conversation memory",
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1.4,
+      "position": [
+        1040,
+        528
+      ]
+    },
+    {
+      "parameters": {
+        "endpointUrl": "https://app.flowkick.io/mcp",
+        "serverTransport": "httpStreamable",
+        "authentication": "bearerAuth",
+        "options": {}
+      },
+      "id": "35a55a85-1ed2-412d-9e0b-ce25b583f1b2",
+      "name": "Flowkick",
+      "type": "@n8n/n8n-nodes-langchain.mcpClientTool",
+      "typeVersion": 1.4,
+      "position": [
+        1200,
+        528
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": false,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "has-reply",
+              "leftValue": "={{ ($json.output ?? '').trim().replace(/[^a-z_]/gi, '') }}",
+              "operator": {
+                "type": "string",
+                "operation": "notEquals"
+              },
+              "rightValue": "NO_REPLY"
+            },
+            {
+              "id": "not-empty",
+              "leftValue": "={{ ($json.output ?? '').trim() }}",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "6df2e6c9-9bc3-4b28-969f-e8f3a794e5c1",
+      "name": "Anything to say?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        1300,
+        288
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "send",
+        "phoneNumberId": "={{ $('Incoming WhatsApp message').item.json.metadata.phone_number_id }}",
+        "recipientPhoneNumber": "={{ $('Message for the agent').item.json.from }}",
+        "textBody": "={{ $json.output }}",
+        "additionalFields": {}
+      },
+      "id": "152363e3-6f02-45e7-b3da-a0e4d2fa8ef8",
+      "name": "Reply to the customer",
+      "type": "n8n-nodes-base.whatsApp",
+      "typeVersion": 1.1,
+      "position": [
+        1560,
+        272
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "send",
+        "phoneNumberId": "={{ $('Incoming WhatsApp message').item.json.metadata.phone_number_id }}",
+        "recipientPhoneNumber": "={{ $('Message for the agent').item.json.from }}",
+        "textBody": "Sorry, something went wrong on our side. Please send your message again in a moment.",
+        "additionalFields": {}
+      },
+      "id": "9dc2c6a1-8294-49b3-90e9-68a1ed78fec0",
+      "name": "Apologise to the customer",
+      "type": "n8n-nodes-base.whatsApp",
+      "typeVersion": 1.1,
+      "position": [
+        1560,
+        480
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "hot-lead",
+              "leftValue": "={{ $json.messages?.[0]?.interactive?.type === \"nfm_reply\" ? JSON.parse($json.messages[0].interactive.nfm_reply.response_json).__outcome?.priority : \"\" }}",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              },
+              "rightValue": "Hot"
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "83d82c93-e4d0-47ad-a8d4-8ceec27ad06e",
+      "name": "Hot lead",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        720,
+        720
+      ]
+    },
+    {
+      "parameters": {
+        "authentication": "accessToken",
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "",
+          "mode": "list"
+        },
+        "text": "=Hot lead: {{ JSON.parse($json.messages[0].interactive.nfm_reply.response_json).name }} wants {{ JSON.parse($json.messages[0].interactive.nfm_reply.response_json).service }}. Postcode: {{ JSON.parse($json.messages[0].interactive.nfm_reply.response_json).postcode }}. Timing: {{ JSON.parse($json.messages[0].interactive.nfm_reply.response_json).timing }}. Email: {{ JSON.parse($json.messages[0].interactive.nfm_reply.response_json).email }}. WhatsApp: +{{ $json.messages[0].from }}",
+        "otherOptions": {
+          "includeLinkToWorkflow": false
+        }
+      },
+      "id": "901f3adb-e0f9-4662-91ff-cda9ca19399c",
+      "name": "Tell sales",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.7,
+      "position": [
+        960,
+        704
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## WhatsApp lead qualifier (Flowkick)\n\nYour AI agent answers customers on WhatsApp and, when one asks for a quote, sends them a WhatsApp Flow through Flowkick's MCP server. The Flow lists your services and starting prices from your Airtable base, asks about the property, the timing and the job, and saves the lead to the same base. When the customer submits it, the answers come back to the same agent, which confirms the request, and a hot lead is posted to Slack.\n\n**What you need**\n- A WhatsApp Business number on your own Meta app. The app must be published (an unpublished app gets no real messages), and a number you add yourself must be registered with one call to the Cloud API's `/register` endpoint.\n- A Flowkick account connected to that number, with the quote request Flow added from the library on your own copy of the example Airtable base\n- The Flow's message approved by WhatsApp\n- A Flowkick API key made for n8n\n\n**Credentials to create**\n- WhatsApp Trigger\n- WhatsApp\n- OpenRouter (or swap the node for any chat model that can call tools)\n- Slack\n- One **Bearer Auth** credential holding the Flowkick API key. Paste the key alone, without the word \"Bearer\".\n\n**Setup**\n1. Pick your WhatsApp Trigger credential in \"Incoming WhatsApp message\" and your WhatsApp credential in \"Reply to the customer\" and \"Apologise to the customer\".\n2. Pick your OpenRouter credential in \"OpenRouter Chat Model\", and change the model there if you like.\n3. Pick your Bearer Auth credential in \"Flowkick\".\n4. Pick your Slack credential and a channel in \"Tell sales\".\n5. Publish the workflow and send your number a WhatsApp message.\n\n**Make it yours**\n- Replace the home improvement wording in the system message with your own business.\n- To offer hot leads a booking link, add it to the last line of \"When the answers arrive\" in the system message.\n\n**Limits**\n- The agent can only send Flows that are published and whose message WhatsApp has approved. Until then it has no Flow to send, and the customer gets the apology.\n- Only one workflow per WhatsApp app can have an active WhatsApp Trigger.\n- Only text messages and submitted Flows reach the agent. A picture (even with a caption), a voice note or a document gets no reply.",
+        "height": 1100,
+        "width": 440,
+        "color": 4
+      },
+      "id": "0310cb55-0c5b-4ea1-8da7-a01d7ed3ce2d",
+      "name": "Sticky Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -256,
+        48
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### One trigger for messages and Flow answers\nA submitted Flow comes back through the same WhatsApp Trigger as an `nfm_reply` message. \"Message for the agent\" passes it to the agent as the customer's answers, so the agent can confirm the request. \"Hot lead\" reads the same answers and posts a hot one to Slack. Pictures, voice notes and status updates stop quietly at \"Text or Flow reply\".\n\nWhen the agent has just sent the Flow it answers NO_REPLY, and \"Anything to say?\" drops that: the Flow's own message and button are enough. If the agent fails (for example while no Flow is ready to send), \"Apologise to the customer\" replies, so nobody is left without an answer.",
+        "height": 280,
+        "width": 1560,
+        "color": 5
+      },
+      "id": "8606a9a6-6ac9-43de-a06b-5880fe08475c",
+      "name": "Sticky Note1",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        208,
+        120
+      ]
+    }
+  ],
+  "connections": {
+    "Incoming WhatsApp message": {
+      "main": [
+        [
+          {
+            "node": "Text or Flow reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Text or Flow reply": {
+      "main": [
+        [
+          {
+            "node": "Message for the agent",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Hot lead",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Message for the agent": {
+      "main": [
+        [
+          {
+            "node": "Lead assistant",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Lead assistant": {
+      "main": [
+        [
+          {
+            "node": "Anything to say?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Apologise to the customer",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Anything to say?": {
+      "main": [
+        [
+          {
+            "node": "Reply to the customer",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenRouter Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Lead assistant",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Conversation memory": {
+      "ai_memory": [
+        [
+          {
+            "node": "Lead assistant",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Flowkick": {
+      "ai_tool": [
+        [
+          {
+            "node": "Lead assistant",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Hot lead": {
+      "main": [
+        [
+          {
+            "node": "Tell sales",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1"
+  }
+}
