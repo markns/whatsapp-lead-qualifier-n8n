@@ -44,10 +44,32 @@ In WhatsApp Manager, switch to the account that holds your number, open **Flows*
 
 The services and their starting prices are in that JSON. Edit them there and publish again.
 
-To put a picture above the first screen, add this as the first item of the first screen's `children`, with your image as base64 text (300 KB at most):
+#### Pictures on the screens (optional)
 
-```json
-{ "type": "Image", "src": "<base64 of a PNG or JPEG>", "height": 120, "scale-type": "cover" }
+The JSON here has no pictures, to keep it readable. A Flow takes a picture as base64 text inside the JSON: there is no upload button in Meta's editor. PNG or JPEG, 300 KB at most, three per screen at most. A wide, short picture works best: I used 800 by 300 pixels.
+
+This adds one picture to the top of each screen and writes a new file:
+
+```python
+import base64, json
+
+flow = json.load(open("quote-request-flow.json"))
+pictures = ["screen1.jpg", "screen2.jpg", "screen3.jpg"]  # one per screen, in order
+
+for screen, path in zip(flow["screens"], pictures):
+    src = base64.b64encode(open(path, "rb").read()).decode()
+    screen["layout"]["children"].insert(0, {"type": "Image", "src": src, "height": 150, "scale-type": "cover"})
+
+json.dump(flow, open("quote-request-flow-with-pictures.json", "w"))
+```
+
+The result is too long to paste comfortably, so upload it to your Flow with the Flows API, then publish the Flow again in WhatsApp Manager:
+
+```bash
+curl -X POST "https://graph.facebook.com/v25.0/<flow id>/assets" \
+  -H "Authorization: Bearer <access token>" \
+  -F "file=@quote-request-flow-with-pictures.json;type=application/json" \
+  -F "name=flow.json" -F "asset_type=FLOW_JSON"
 ```
 
 ### 3. Airtable
