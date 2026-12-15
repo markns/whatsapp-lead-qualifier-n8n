@@ -2,7 +2,11 @@
 
 An n8n workflow where an AI agent answers customers on WhatsApp and, when one asks for a quote, sends a WhatsApp Flow (a form that opens inside the chat) in place of asking ten questions one message at a time. The answers come back to the same workflow, which saves the lead to Airtable with a priority, has the agent confirm the request, and posts hot leads to Slack.
 
+![Five phone screenshots, left to right: a customer asks for a quote on WhatsApp and gets a message with a Request a quote button; the form's three screens (service and timing, property, contact details); the chat again with the submitted form and the agent's confirmation.](images/whatsapp-quote-flow.png)
+
 Everything here runs on n8n, Meta's WhatsApp Cloud API, Airtable and Slack.
+
+The pictures at the top of each screen are optional and not in the JSON here: see [Pictures on the screens](#pictures-on-the-screens-optional).
 
 | File | What it is |
 |---|---|
