@@ -111,20 +111,6 @@
     },
     {
       "parameters": {
-        "model": "anthropic/claude-haiku-5.5",
-        "options": {}
-      },
-      "id": "a61ebf8c-124a-4827-ad24-5625639eb045",
-      "name": "OpenRouter Chat Model",
-      "type": "@n8n/n8n-nodes-langchain.lmChatOpenRouter",
-      "typeVersion": 1,
-      "position": [
-        880,
-        528
-      ]
-    },
-    {
-      "parameters": {
         "sessionIdType": "customKey",
         "sessionKey": "={{ $('Message for the agent').item.json.from }}",
         "contextWindowLength": 10
@@ -141,7 +127,6 @@
     {
       "parameters": {
         "endpointUrl": "https://app.flowkick.io/mcp",
-        "serverTransport": "httpStreamable",
         "authentication": "bearerAuth",
         "options": {}
       },
@@ -152,49 +137,6 @@
       "position": [
         1200,
         528
-      ]
-    },
-    {
-      "parameters": {
-        "conditions": {
-          "options": {
-            "caseSensitive": false,
-            "leftValue": "",
-            "typeValidation": "loose",
-            "version": 2
-          },
-          "conditions": [
-            {
-              "id": "has-reply",
-              "leftValue": "={{ ($json.output ?? '').trim().replace(/[^a-z_]/gi, '') }}",
-              "operator": {
-                "type": "string",
-                "operation": "notEquals"
-              },
-              "rightValue": "NO_REPLY"
-            },
-            {
-              "id": "not-empty",
-              "leftValue": "={{ ($json.output ?? '').trim() }}",
-              "operator": {
-                "type": "string",
-                "operation": "notEmpty",
-                "singleValue": true
-              }
-            }
-          ],
-          "combinator": "and"
-        },
-        "looseTypeValidation": true,
-        "options": {}
-      },
-      "id": "6df2e6c9-9bc3-4b28-969f-e8f3a794e5c1",
-      "name": "Anything to say?",
-      "type": "n8n-nodes-base.if",
-      "typeVersion": 2.4,
-      "position": [
-        1300,
-        288
       ]
     },
     {
@@ -210,25 +152,8 @@
       "type": "n8n-nodes-base.whatsApp",
       "typeVersion": 1.1,
       "position": [
-        1560,
+        1568,
         272
-      ]
-    },
-    {
-      "parameters": {
-        "operation": "send",
-        "phoneNumberId": "={{ $('Incoming WhatsApp message').item.json.metadata.phone_number_id }}",
-        "recipientPhoneNumber": "={{ $('Message for the agent').item.json.from }}",
-        "textBody": "Sorry, something went wrong on our side. Please send your message again in a moment.",
-        "additionalFields": {}
-      },
-      "id": "9dc2c6a1-8294-49b3-90e9-68a1ed78fec0",
-      "name": "Apologise to the customer",
-      "type": "n8n-nodes-base.whatsApp",
-      "typeVersion": 1.1,
-      "position": [
-        1560,
-        480
       ]
     },
     {
@@ -267,7 +192,6 @@
     },
     {
       "parameters": {
-        "authentication": "accessToken",
         "select": "channel",
         "channelId": {
           "__rl": true,
@@ -317,7 +241,81 @@
       "typeVersion": 1,
       "position": [
         208,
-        120
+        128
+      ]
+    },
+    {
+      "parameters": {
+        "model": "anthropic/claude-haiku-5.5",
+        "options": {}
+      },
+      "id": "a61ebf8c-124a-4827-ad24-5625639eb045",
+      "name": "OpenRouter Chat Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenRouter",
+      "typeVersion": 1,
+      "position": [
+        880,
+        528
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "send",
+        "phoneNumberId": "={{ $('Incoming WhatsApp message').item.json.metadata.phone_number_id }}",
+        "recipientPhoneNumber": "={{ $('Message for the agent').item.json.from }}",
+        "textBody": "Sorry, something went wrong on our side. Please send your message again in a moment.",
+        "additionalFields": {}
+      },
+      "id": "9dc2c6a1-8294-49b3-90e9-68a1ed78fec0",
+      "name": "Apologise to the customer",
+      "type": "n8n-nodes-base.whatsApp",
+      "typeVersion": 1.1,
+      "position": [
+        1568,
+        480
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": false,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "has-reply",
+              "leftValue": "={{ ($json.output ?? '').trim().replace(/[^a-z_]/gi, '') }}",
+              "operator": {
+                "type": "string",
+                "operation": "notEquals"
+              },
+              "rightValue": "NO_REPLY"
+            },
+            {
+              "id": "not-empty",
+              "leftValue": "={{ ($json.output ?? '').trim() }}",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "6df2e6c9-9bc3-4b28-969f-e8f3a794e5c1",
+      "name": "Anything to say?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        1296,
+        288
       ]
     }
   ],
@@ -378,28 +376,6 @@
         ]
       ]
     },
-    "Anything to say?": {
-      "main": [
-        [
-          {
-            "node": "Reply to the customer",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "OpenRouter Chat Model": {
-      "ai_languageModel": [
-        [
-          {
-            "node": "Lead assistant",
-            "type": "ai_languageModel",
-            "index": 0
-          }
-        ]
-      ]
-    },
     "Conversation memory": {
       "ai_memory": [
         [
@@ -427,6 +403,28 @@
         [
           {
             "node": "Tell sales",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenRouter Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Lead assistant",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Anything to say?": {
+      "main": [
+        [
+          {
+            "node": "Reply to the customer",
             "type": "main",
             "index": 0
           }
