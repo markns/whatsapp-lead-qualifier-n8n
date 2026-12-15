@@ -128,7 +128,8 @@
       "parameters": {
         "endpointUrl": "https://app.flowkick.io/mcp",
         "authentication": "bearerAuth",
-        "options": {}
+        "options": {},
+        "serverTransport": "httpStreamable"
       },
       "id": "35a55a85-1ed2-412d-9e0b-ce25b583f1b2",
       "name": "Flowkick",
@@ -192,6 +193,7 @@
     },
     {
       "parameters": {
+        "authentication": "accessToken",
         "select": "channel",
         "channelId": {
           "__rl": true,

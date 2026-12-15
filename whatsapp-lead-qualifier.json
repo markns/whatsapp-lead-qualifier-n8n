@@ -513,6 +513,7 @@
     },
     {
       "parameters": {
+        "authentication": "accessToken",
         "select": "channel",
         "channelId": {
           "__rl": true,
