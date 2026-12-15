@@ -1,5 +1,5 @@
 {
-  "name": "WhatsApp lead qualifier (Flowkick)",
+  "name": "WhatsApp lead qualifier",
   "nodes": [
     {
       "parameters": {
@@ -64,6 +64,7 @@
     },
     {
       "parameters": {
+        "mode": "manual",
         "assignments": {
           "assignments": [
             {
@@ -75,17 +76,17 @@
             {
               "id": "message-text",
               "name": "text",
-              "value": "={{ \"Customer's WhatsApp number: \" + $json.messages[0].from + \"\\n\\n\" + ($json.messages[0].type === \"text\" ? $json.messages[0].text.body : \"The customer has just submitted the WhatsApp Flow. Their answers, as JSON: \" + $json.messages[0].interactive.nfm_reply.response_json) }}",
+              "value": "={{ $json.messages[0].type === \"text\" ? $json.messages[0].text.body : \"The customer has just submitted the quote request form. Their answers, as JSON: \" + $json.messages[0].interactive.nfm_reply.response_json }}",
               "type": "string"
             }
           ]
         },
         "options": {}
       },
-      "id": "8150d76c-a0eb-4871-ba8c-38d2869d28c5",
+      "id": "d8cc915e-3f2c-52bd-8ca0-62514203ddb7",
       "name": "Message for the agent",
       "type": "n8n-nodes-base.set",
-      "typeVersion": 3.5,
+      "typeVersion": 3.4,
       "position": [
         720,
         288
@@ -96,10 +97,10 @@
         "promptType": "define",
         "text": "={{ $json.text }}",
         "options": {
-          "systemMessage": "You are the WhatsApp assistant for a home improvement company. Keep replies short and friendly, in plain text.\n\nEvery message starts with the customer's WhatsApp number. Use it exactly as given whenever a tool asks for the recipient.\n\nAsking for a quote\n- Never collect the details of a job in the chat. When the customer wants a quote or a price, or asks what you offer, call send_flow once with their number. It sends them a WhatsApp Flow, a form inside WhatsApp, where they pick the service and say what kind of property it is, when they want the work done, their name and email, and what the job is. Never ask for these in the chat.\n- If the tool says the Flow was sent, the customer already has its message and button, and anything more from you would only repeat it. Answer with exactly NO_REPLY and nothing else. Nothing is sent to the customer for that answer.\n- If the tool says ALREADY_SENT, ask the customer to open the Flow they already have. Do not send another.\n- If the tool says anything else, tell the customer you could not send the form just now and to try again in a moment. Never say a Flow was sent when the tool did not say so.\n\nWhen the answers arrive\nA message that begins \"The customer has just submitted the WhatsApp Flow\" carries their answers as JSON. Do not call a tool. Confirm the request from the answers:\n- If the JSON has an \"__outcome\" object, the request is saved. Say which service they asked about and that someone will send their quote within one working day.\n- If \"__outcome\" is the text \"pending\", say the request has arrived and is being saved, and that they will hear back shortly.\n- If \"__outcome\" is \"too_large\" or missing, read back what they chose and do not say the request is saved.\n- If the \"__outcome\" object's \"priority\" is \"Hot\", also say that someone will call them today.\n\nFor anything else, answer briefly, or say you can only help with quotes."
+          "systemMessage": "You are the WhatsApp assistant for a home improvement company. Keep replies short and friendly, in plain text.\n\nAsking for a quote\n- Never collect the details of a job in the chat. When the customer wants a quote or a price, or asks what you offer, call send_quote_form once. It sends them a WhatsApp Flow, a form inside WhatsApp, where they pick the service and say what kind of property it is, when they want the work done, their name and email, and what the job is. Never ask for these in the chat.\n- If the tool returns a message id, the customer already has the form's message and button, and anything more from you would only repeat it. Answer with exactly NO_REPLY and nothing else. Nothing is sent to the customer for that answer.\n- If the tool returns an error, tell the customer you could not send the form just now and to try again in a moment. Never say the form was sent when the tool did not return a message id.\n- Each time the customer asks again, call send_quote_form again, even if earlier attempts in this conversation failed. Never decide from past failures that it will not work.\n\nWhen the answers arrive\nA message that begins \"The customer has just submitted the quote request form\" carries their answers as JSON. Do not call a tool. Thank them by name, say which service they asked about and that someone will send their quote within one working day. If \"timing\" is \"As soon as possible\" or \"Within a month\", also say that someone will call them today.\n\nFor anything else, answer briefly, or say you can only help with quotes."
         }
       },
-      "id": "fb172318-d82a-4533-b149-e8fad2e33f2c",
+      "id": "5558d798-7099-504c-9453-463562f4c823",
       "name": "Lead assistant",
       "type": "@n8n/n8n-nodes-langchain.agent",
       "typeVersion": 3.1,
@@ -140,15 +141,21 @@
     },
     {
       "parameters": {
-        "endpointUrl": "https://app.flowkick.io/mcp",
-        "serverTransport": "httpStreamable",
-        "authentication": "bearerAuth",
+        "toolDescription": "Sends the quote request form to the customer you are talking to, as a WhatsApp Flow. Takes no input. Call it once when the customer wants a quote or a price, or asks what you offer. A result with a message id means the form was sent.",
+        "method": "POST",
+        "url": "=https://graph.facebook.com/v25.0/{{ $('Incoming WhatsApp message').item.json.metadata.phone_number_id }}/messages",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "whatsAppApi",
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ messaging_product: 'whatsapp', to: $('Message for the agent').item.json.from, type: 'interactive', interactive: { type: 'flow', body: { text: 'Here is the form to request your quote. Tell us a little about the job and we will prepare it for you.' }, action: { name: 'flow', parameters: { flow_message_version: '3', flow_name: 'Quote request', flow_cta: 'Request a quote', flow_token: 'quote-request', flow_action: 'navigate', flow_action_payload: { screen: 'QUOTE' } } } } }) }}",
         "options": {}
       },
-      "id": "35a55a85-1ed2-412d-9e0b-ce25b583f1b2",
-      "name": "Flowkick",
-      "type": "@n8n/n8n-nodes-langchain.mcpClientTool",
-      "typeVersion": 1.4,
+      "id": "12159c74-10ec-57a1-924c-682c9fb629c5",
+      "name": "send_quote_form",
+      "type": "n8n-nodes-base.httpRequestTool",
+      "typeVersion": 4.5,
       "position": [
         1200,
         528
@@ -242,8 +249,252 @@
           },
           "conditions": [
             {
+              "id": "is-flow-reply",
+              "leftValue": "={{ $json.messages?.[0]?.interactive?.type }}",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              },
+              "rightValue": "nfm_reply"
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "b67df7f7-fcfc-53c3-adf2-09439655cf43",
+      "name": "Flow answers?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        720,
+        760
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "manual",
+        "assignments": {
+          "assignments": [
+            {
+              "id": "lead-name",
+              "name": "name",
+              "type": "string",
+              "value": "={{ JSON.parse($json.messages[0].interactive.nfm_reply.response_json).name }}"
+            },
+            {
+              "id": "lead-email",
+              "name": "email",
+              "type": "string",
+              "value": "={{ JSON.parse($json.messages[0].interactive.nfm_reply.response_json).email }}"
+            },
+            {
+              "id": "lead-service",
+              "name": "service",
+              "type": "string",
+              "value": "={{ JSON.parse($json.messages[0].interactive.nfm_reply.response_json).service }}"
+            },
+            {
+              "id": "lead-property_type",
+              "name": "property_type",
+              "type": "string",
+              "value": "={{ JSON.parse($json.messages[0].interactive.nfm_reply.response_json).property_type }}"
+            },
+            {
+              "id": "lead-postcode",
+              "name": "postcode",
+              "type": "string",
+              "value": "={{ JSON.parse($json.messages[0].interactive.nfm_reply.response_json).postcode }}"
+            },
+            {
+              "id": "lead-timing",
+              "name": "timing",
+              "type": "string",
+              "value": "={{ JSON.parse($json.messages[0].interactive.nfm_reply.response_json).timing }}"
+            },
+            {
+              "id": "lead-details",
+              "name": "details",
+              "type": "string",
+              "value": "={{ JSON.parse($json.messages[0].interactive.nfm_reply.response_json).details ?? '' }}"
+            },
+            {
+              "id": "lead-priority",
+              "name": "priority",
+              "type": "string",
+              "value": "={{ (t => ['As soon as possible', 'Within a month'].includes(t) ? 'Hot' : t === 'In 1 to 3 months' ? 'Warm' : 'Cold')(JSON.parse($json.messages[0].interactive.nfm_reply.response_json).timing) }}"
+            },
+            {
+              "id": "lead-whatsapp",
+              "name": "whatsapp",
+              "type": "string",
+              "value": "={{ '+' + $json.messages[0].from }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "421686fe-f8d2-5f03-84e9-1ca8986aa25e",
+      "name": "Lead from the answers",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        960,
+        744
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "record",
+        "operation": "create",
+        "authentication": "airtableTokenApi",
+        "base": {
+          "__rl": true,
+          "mode": "list",
+          "value": ""
+        },
+        "table": {
+          "__rl": true,
+          "mode": "list",
+          "value": ""
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Name": "={{ $json.name }}",
+            "Email": "={{ $json.email }}",
+            "Service": "={{ $json.service }}",
+            "Property type": "={{ $json.property_type }}",
+            "Postcode": "={{ $json.postcode }}",
+            "Timing": "={{ $json.timing }}",
+            "Details": "={{ $json.details }}",
+            "Priority": "={{ $json.priority }}",
+            "Status": "New",
+            "WhatsApp number": "={{ $json.whatsapp }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "Name",
+              "displayName": "Name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Email",
+              "displayName": "Email",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Service",
+              "displayName": "Service",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Property type",
+              "displayName": "Property type",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Postcode",
+              "displayName": "Postcode",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Timing",
+              "displayName": "Timing",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Details",
+              "displayName": "Details",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Priority",
+              "displayName": "Priority",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Status",
+              "displayName": "Status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "WhatsApp number",
+              "displayName": "WhatsApp number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {
+          "typecast": true
+        }
+      },
+      "id": "da4487d3-f36f-5999-b891-147d4d083c65",
+      "name": "Save the lead",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        1200,
+        744
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
               "id": "hot-lead",
-              "leftValue": "={{ $json.messages?.[0]?.interactive?.type === \"nfm_reply\" ? JSON.parse($json.messages[0].interactive.nfm_reply.response_json).__outcome?.priority : \"\" }}",
+              "leftValue": "={{ $('Lead from the answers').item.json.priority }}",
               "operator": {
                 "type": "string",
                 "operation": "equals"
@@ -256,13 +507,13 @@
         "looseTypeValidation": true,
         "options": {}
       },
-      "id": "83d82c93-e4d0-47ad-a8d4-8ceec27ad06e",
+      "id": "6a783a4c-7760-59af-b5ee-a719c5e91181",
       "name": "Hot lead",
       "type": "n8n-nodes-base.if",
-      "typeVersion": 2.4,
+      "typeVersion": 2.2,
       "position": [
-        720,
-        720
+        1440,
+        744
       ]
     },
     {
@@ -274,28 +525,28 @@
           "value": "",
           "mode": "list"
         },
-        "text": "=Hot lead: {{ JSON.parse($json.messages[0].interactive.nfm_reply.response_json).name }} wants {{ JSON.parse($json.messages[0].interactive.nfm_reply.response_json).service }}. Postcode: {{ JSON.parse($json.messages[0].interactive.nfm_reply.response_json).postcode }}. Timing: {{ JSON.parse($json.messages[0].interactive.nfm_reply.response_json).timing }}. Email: {{ JSON.parse($json.messages[0].interactive.nfm_reply.response_json).email }}. WhatsApp: +{{ $json.messages[0].from }}",
+        "text": "=Hot lead: {{ $('Lead from the answers').item.json.name }} wants {{ $('Lead from the answers').item.json.service }}. Postcode: {{ $('Lead from the answers').item.json.postcode }}. Timing: {{ $('Lead from the answers').item.json.timing }}. Email: {{ $('Lead from the answers').item.json.email }}. WhatsApp: {{ $('Lead from the answers').item.json.whatsapp }}",
         "otherOptions": {
           "includeLinkToWorkflow": false
         }
       },
-      "id": "901f3adb-e0f9-4662-91ff-cda9ca19399c",
+      "id": "9c2985f3-d486-53e1-b44e-2672faea9205",
       "name": "Tell sales",
       "type": "n8n-nodes-base.slack",
       "typeVersion": 2.7,
       "position": [
-        960,
-        704
+        1680,
+        728
       ]
     },
     {
       "parameters": {
-        "content": "## WhatsApp lead qualifier (Flowkick)\n\nYour AI agent answers customers on WhatsApp and, when one asks for a quote, sends them a WhatsApp Flow through Flowkick's MCP server. The Flow lists your services and starting prices from your Airtable base, asks about the property, the timing and the job, and saves the lead to the same base. When the customer submits it, the answers come back to the same agent, which confirms the request, and a hot lead is posted to Slack.\n\n**What you need**\n- A WhatsApp Business number on your own Meta app. The app must be published (an unpublished app gets no real messages), and a number you add yourself must be registered with one call to the Cloud API's `/register` endpoint.\n- A Flowkick account connected to that number, with the quote request Flow added from the library on your own copy of the example Airtable base\n- The Flow's message approved by WhatsApp\n- A Flowkick API key made for n8n\n\n**Credentials to create**\n- WhatsApp Trigger\n- WhatsApp\n- OpenRouter (or swap the node for any chat model that can call tools)\n- Slack\n- One **Bearer Auth** credential holding the Flowkick API key. Paste the key alone, without the word \"Bearer\".\n\n**Setup**\n1. Pick your WhatsApp Trigger credential in \"Incoming WhatsApp message\" and your WhatsApp credential in \"Reply to the customer\" and \"Apologise to the customer\".\n2. Pick your OpenRouter credential in \"OpenRouter Chat Model\", and change the model there if you like.\n3. Pick your Bearer Auth credential in \"Flowkick\".\n4. Pick your Slack credential and a channel in \"Tell sales\".\n5. Publish the workflow and send your number a WhatsApp message.\n\n**Make it yours**\n- Replace the home improvement wording in the system message with your own business.\n- To offer hot leads a booking link, add it to the last line of \"When the answers arrive\" in the system message.\n\n**Limits**\n- The agent can only send Flows that are published and whose message WhatsApp has approved. Until then it has no Flow to send, and the customer gets the apology.\n- Only one workflow per WhatsApp app can have an active WhatsApp Trigger.\n- Only text messages and submitted Flows reach the agent. A picture (even with a caption), a voice note or a document gets no reply.",
-        "height": 1100,
+        "content": "## WhatsApp lead qualifier\n\nAn AI agent answers customers on WhatsApp and, when one asks for a quote, sends them a WhatsApp Flow: a form that opens inside the chat. The customer picks a service, says when they want the work done and what kind of property it is, and leaves their details. The answers come back to this workflow, which saves the lead to Airtable with a priority, has the agent confirm the request, and posts hot leads to Slack.\n\n**What you need**\n- A WhatsApp Business number on your own Meta app. The app must be published: an unpublished app gets no real messages. Meta's test numbers cannot send Flows.\n- The Flow: in WhatsApp Manager, in the account that holds your number, open Flows, create one named \"Quote request\", paste `quote-request-flow.json` into the editor and publish it.\n- An Airtable base with a Leads table: Name, Email, Service, Property type, Postcode, Timing, Details, Priority, Status, WhatsApp number.\n\n**Credentials to create**\n- WhatsApp Trigger\n- WhatsApp\n- OpenRouter (or swap the node for any chat model that can call tools)\n- Airtable personal access token\n- Slack\n\n**Setup**\n1. Pick your WhatsApp Trigger credential in \"Incoming WhatsApp message\", and your WhatsApp credential in \"send_quote_form\", \"Reply to the customer\" and \"Apologise to the customer\".\n2. Pick your OpenRouter credential in \"OpenRouter Chat Model\".\n3. Pick your Airtable credential, base and table in \"Save the lead\".\n4. Pick your Slack credential and a channel in \"Tell sales\".\n5. Publish the workflow and send your number a WhatsApp message.\n\n**Make it yours**\n- The services and their prices are in the Flow's JSON. Edit them there and publish the Flow again.\n- If you give the Flow another name, change `flow_name` in \"send_quote_form\".\n- Replace the home improvement wording in the agent's system message.\n- \"Lead from the answers\" decides the priority from the timing.\n\n**Limits**\n- The Flow is sent as a normal message, so it only goes out within 24 hours of the customer's last message.\n- The access token from the app's API Setup page lasts about a day. Use a system user token for anything you leave running.\n- Only one workflow per WhatsApp app can have an active WhatsApp Trigger.\n- Only text messages and submitted Flows reach the agent.",
+        "height": 1220,
         "width": 440,
         "color": 4
       },
-      "id": "0310cb55-0c5b-4ea1-8da7-a01d7ed3ce2d",
+      "id": "243a740f-8806-5b5b-89d8-1cf6c299569f",
       "name": "Sticky Note",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
@@ -306,12 +557,12 @@
     },
     {
       "parameters": {
-        "content": "### One trigger for messages and Flow answers\nA submitted Flow comes back through the same WhatsApp Trigger as an `nfm_reply` message. \"Message for the agent\" passes it to the agent as the customer's answers, so the agent can confirm the request. \"Hot lead\" reads the same answers and posts a hot one to Slack. Pictures, voice notes and status updates stop quietly at \"Text or Flow reply\".\n\nWhen the agent has just sent the Flow it answers NO_REPLY, and \"Anything to say?\" drops that: the Flow's own message and button are enough. If the agent fails (for example while no Flow is ready to send), \"Apologise to the customer\" replies, so nobody is left without an answer.",
+        "content": "### One trigger for messages and Flow answers\nA submitted Flow comes back through the same WhatsApp Trigger as an `nfm_reply` message, with the answers as JSON. The top row passes it to the agent so it can confirm the request. The bottom row saves it to Airtable and posts a hot lead to Slack. Pictures, voice notes and status updates stop quietly at \"Text or Flow reply\".\n\nWhen the agent has just sent the Flow it answers NO_REPLY, and \"Anything to say?\" drops that: the Flow's own message and button are enough. If the agent fails, \"Apologise to the customer\" replies, so nobody is left without an answer.",
         "height": 280,
         "width": 1560,
         "color": 5
       },
-      "id": "8606a9a6-6ac9-43de-a06b-5880fe08475c",
+      "id": "1b77bd30-f871-5d6f-923d-f125659a2a87",
       "name": "Sticky Note1",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
@@ -342,7 +593,7 @@
             "index": 0
           },
           {
-            "node": "Hot lead",
+            "node": "Flow answers?",
             "type": "main",
             "index": 0
           }
@@ -411,12 +662,45 @@
         ]
       ]
     },
-    "Flowkick": {
+    "send_quote_form": {
       "ai_tool": [
         [
           {
             "node": "Lead assistant",
             "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Flow answers?": {
+      "main": [
+        [
+          {
+            "node": "Lead from the answers",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Lead from the answers": {
+      "main": [
+        [
+          {
+            "node": "Save the lead",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save the lead": {
+      "main": [
+        [
+          {
+            "node": "Hot lead",
+            "type": "main",
             "index": 0
           }
         ]

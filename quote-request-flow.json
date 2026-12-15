@@ -1,0 +1,203 @@
+{
+  "version": "7.3",
+  "screens": [
+    {
+      "id": "QUOTE",
+      "title": "Request a quote",
+      "layout": {
+        "type": "SingleColumnLayout",
+        "children": [
+          {
+            "type": "Dropdown",
+            "name": "service",
+            "label": "Service",
+            "required": true,
+            "data-source": [
+              {
+                "id": "Boiler installation",
+                "title": "Boiler installation",
+                "description": "A new gas or electric boiler, supplied and fitted. From £2,400"
+              },
+              {
+                "id": "Central heating upgrade",
+                "title": "Central heating upgrade",
+                "description": "New radiators, pipework and smart controls. From £3,800"
+              },
+              {
+                "id": "Bathroom renovation",
+                "title": "Bathroom renovation",
+                "description": "Design, fitting, tiling and plumbing. From £5,500"
+              },
+              {
+                "id": "Kitchen fitting",
+                "title": "Kitchen fitting",
+                "description": "Units, worktops and appliances fitted. From £4,000"
+              },
+              {
+                "id": "EV charger installation",
+                "title": "EV charger installation",
+                "description": "A 7 kW home charger, fitted and registered. From £950"
+              },
+              {
+                "id": "Electrical rewiring",
+                "title": "Electrical rewiring",
+                "description": "Full or partial rewire, tested and certified. From £3,200"
+              },
+              {
+                "id": "Loft conversion",
+                "title": "Loft conversion",
+                "description": "An extra bedroom or office, plans to finish. From £32,000"
+              },
+              {
+                "id": "Window and door replacement",
+                "title": "Window and door replacement",
+                "description": "Double-glazed windows and composite doors. From £1,800"
+              },
+              {
+                "id": "Roof repair",
+                "title": "Roof repair",
+                "description": "Leaks, slipped tiles, flashing and gutters. From £350"
+              }
+            ]
+          },
+          {
+            "type": "RadioButtonsGroup",
+            "name": "timing",
+            "label": "When should the work start?",
+            "required": true,
+            "data-source": [
+              {
+                "id": "As soon as possible",
+                "title": "As soon as possible"
+              },
+              {
+                "id": "Within a month",
+                "title": "Within a month"
+              },
+              {
+                "id": "In 1 to 3 months",
+                "title": "In 1 to 3 months"
+              },
+              {
+                "id": "Just looking",
+                "title": "Just looking"
+              }
+            ]
+          },
+          {
+            "type": "Footer",
+            "label": "Continue",
+            "on-click-action": {
+              "name": "navigate",
+              "next": {
+                "type": "screen",
+                "name": "PROPERTY"
+              },
+              "payload": {}
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "PROPERTY",
+      "title": "Your property",
+      "layout": {
+        "type": "SingleColumnLayout",
+        "children": [
+          {
+            "type": "RadioButtonsGroup",
+            "name": "property_type",
+            "label": "Property type",
+            "required": true,
+            "data-source": [
+              {
+                "id": "House",
+                "title": "House"
+              },
+              {
+                "id": "Flat",
+                "title": "Flat"
+              },
+              {
+                "id": "Bungalow",
+                "title": "Bungalow"
+              },
+              {
+                "id": "Other",
+                "title": "Other"
+              }
+            ]
+          },
+          {
+            "type": "TextInput",
+            "name": "postcode",
+            "label": "Postcode",
+            "input-type": "text",
+            "required": true
+          },
+          {
+            "type": "Footer",
+            "label": "Continue",
+            "on-click-action": {
+              "name": "navigate",
+              "next": {
+                "type": "screen",
+                "name": "DETAILS"
+              },
+              "payload": {}
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "DETAILS",
+      "title": "Your details",
+      "terminal": true,
+      "success": true,
+      "layout": {
+        "type": "SingleColumnLayout",
+        "children": [
+          {
+            "type": "TextInput",
+            "name": "name",
+            "label": "Your name",
+            "input-type": "text",
+            "required": true
+          },
+          {
+            "type": "TextInput",
+            "name": "email",
+            "label": "Email",
+            "input-type": "email",
+            "required": true
+          },
+          {
+            "type": "TextArea",
+            "name": "details",
+            "label": "About the job",
+            "required": false,
+            "helper-text": "Anything that helps us quote: sizes, access, what is there now."
+          },
+          {
+            "type": "Footer",
+            "label": "Send request",
+            "on-click-action": {
+              "name": "complete",
+              "payload": {
+                "service": "${screen.QUOTE.form.service}",
+                "property_type": "${screen.PROPERTY.form.property_type}",
+                "postcode": "${screen.PROPERTY.form.postcode}",
+                "timing": "${screen.QUOTE.form.timing}",
+                "name": "${form.name}",
+                "email": "${form.email}",
+                "details": "${form.details}"
+              }
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -1,53 +1,89 @@
 # WhatsApp lead qualifier for n8n
 
-An n8n workflow where an AI agent answers customers on WhatsApp and, when one asks for a quote, sends a WhatsApp Flow (a form that opens inside the chat) in place of asking ten questions one message at a time. The submitted answers come back to the same agent, the lead is saved to Airtable with a priority, and hot leads are posted to Slack.
+An n8n workflow where an AI agent answers customers on WhatsApp and, when one asks for a quote, sends a WhatsApp Flow (a form that opens inside the chat) in place of asking ten questions one message at a time. The answers come back to the same workflow, which saves the lead to Airtable with a priority, has the agent confirm the request, and posts hot leads to Slack.
 
-The workflow is one file: [`whatsapp-lead-qualifier.json`](whatsapp-lead-qualifier.json). Import it in n8n with **Import from File**.
+Everything here runs on n8n, Meta's WhatsApp Cloud API, Airtable and Slack.
 
-Disclosure: I build [Flowkick](https://flowkick.io), the service this workflow calls to send the Flow. Flowkick is in closed beta, so you need an account there to run this as it is. The n8n side (the trigger, the agent, the reply handling and the Slack branch) is plain n8n and is the part worth reading if you are building something similar.
+| File | What it is |
+|---|---|
+| [`whatsapp-lead-qualifier.json`](whatsapp-lead-qualifier.json) | The workflow. Import it in n8n with **Import from File**. |
+| [`quote-request-flow.json`](quote-request-flow.json) | The form, as WhatsApp Flow JSON. Paste it into Meta's Flow editor. |
+| [`whatsapp-lead-qualifier-flowkick.json`](whatsapp-lead-qualifier-flowkick.json) | A variant that sends the Flow through Flowkick. See the end of this page. |
 
 ## What it does
 
 1. **Incoming WhatsApp message** (WhatsApp Trigger) receives everything sent to your number.
 2. **Text or Flow reply** lets through text messages and submitted Flows, and drops the rest.
-3. **Message for the agent** puts the customer's number in front of the text, or hands over a submitted Flow's answers as JSON.
-4. **Lead assistant** (AI Agent, with an OpenRouter chat model and window memory keyed on the customer's number) has one tool: Flowkick's MCP server. When the customer wants a quote it calls `send_flow`.
-5. The customer fills in the Flow: a service picked from your Airtable base with its starting price, the property, the timing, their details. The Flow saves the lead to Airtable and gives it a priority (Hot, Warm or Cold) from the timing.
-6. The submitted Flow arrives at the same trigger as an `nfm_reply` message. The agent confirms the request, and **Hot lead** posts hot ones to Slack with **Tell sales**.
+3. **Lead assistant** (AI Agent, with an OpenRouter chat model and window memory keyed on the customer's number) has one tool, **send_quote_form**: an HTTP Request that sends the Flow through the Cloud API.
+4. The customer fills in three screens: the service and when the work should start, the property, their details.
+5. The submitted Flow arrives at the same trigger as an `nfm_reply` message with the answers as JSON. The agent confirms the request.
+6. **Lead from the answers** sets a priority from the timing (Hot, Warm or Cold), **Save the lead** adds a row to Airtable, and **Tell sales** posts hot leads to Slack.
 
-Two small things that took a while to get right:
+Things that took a while to get right:
 
+- **The Flow is sent by name.** `flow_name` in the request body finds the Flow in the account of whichever number received the message, so there is no ID to paste into the workflow.
+- **No template to get approved.** The Flow goes out as a normal interactive message, which WhatsApp allows within 24 hours of the customer's last message. The customer has just written to you, so the window is always open.
 - **No second message after the Flow is sent.** The Flow arrives with its own message and button, so the agent answers `NO_REPLY` and **Anything to say?** drops it.
-- **No silence when the agent fails.** The agent's error output goes to **Apologise to the customer**. Without it, a failed run leaves the customer with no reply at all.
-
-## What you need
-
-- A WhatsApp Business number on your own Meta app, which is how n8n's WhatsApp nodes work.
-  - The Meta app must be **published**. An unpublished app only receives the dashboard's test webhooks, not real messages.
-  - A number you add yourself on the app's API Setup page stays **Pending** until you register it with one call: `POST /<phone number id>/register` with `{"messaging_product": "whatsapp", "pin": "<6 digits>"}`.
-  - Generate the access token after the number exists, with its WhatsApp account ticked, or sends fail with `131005`.
-- A Flowkick account connected to the same number, with the "Quote request" Flow added from its library on your own copy of the example Airtable base: <https://airtable.com/apphd45rysGHWV5fv/shryloHp8q6vBpOna> (use **Copy base**).
-- The Flow's message approved by WhatsApp. Until then the agent has no Flow to send.
-- A Flowkick API key made for n8n.
-- An OpenRouter key, or swap the model node for any chat model that can call tools.
-- A Slack app with a bot token that has `chat:write`, invited to the channel you post to.
+- **No silence when the agent fails.** The agent's error output goes to **Apologise to the customer**.
+- **The agent tries again when asked again.** After three failed sends in one conversation it decided the form could not be sent and stopped calling the tool. One line in the system message fixed that.
 
 ## Setup
 
+### 1. A WhatsApp number on your own Meta app
+
+n8n's WhatsApp nodes work through a Meta app that you create. What caught me out:
+
+- **Publish the app.** An unpublished app only receives the dashboard's test webhooks, never real messages.
+- **Don't use Meta's test number.** Test accounts answer "This API is not supported for this WhatsApp Business Account" when you create a Flow.
+- **The access token on the API Setup page lasts about a day.** Fine for trying this out. For anything you leave running, make a system user token.
+- **A number I added on the API Setup page showed as Pending for a few minutes**, then became Connected by itself.
+
+### 2. The Flow
+
+In WhatsApp Manager, switch to the account that holds your number, open **Flows**, and create one named **Quote request** (category: lead generation, no endpoint). Replace the editor's JSON with `quote-request-flow.json`, save and publish.
+
+The services and their starting prices are in that JSON. Edit them there and publish again.
+
+To put a picture above the first screen, add this as the first item of the first screen's `children`, with your image as base64 text (300 KB at most):
+
+```json
+{ "type": "Image", "src": "<base64 of a PNG or JPEG>", "height": 120, "scale-type": "cover" }
+```
+
+### 3. Airtable
+
+A base with a **Leads** table and these fields: Name, Email, Service, Property type, Postcode, Timing, Details, Priority, Status, WhatsApp number. Property type, Priority and Status can be single selects; the workflow lets Airtable match the values.
+
+There is an example base you can copy: <https://airtable.com/apphd45rysGHWV5fv/shryloHp8q6vBpOna> (**Copy base**).
+
+### 4. The workflow
+
 1. Import `whatsapp-lead-qualifier.json`.
-2. Pick your WhatsApp Trigger credential in **Incoming WhatsApp message**, and your WhatsApp credential in **Reply to the customer** and **Apologise to the customer**.
-3. Pick your OpenRouter credential in **OpenRouter Chat Model**. The model is `anthropic/claude-haiku-5.5`; change it if you like.
-4. In **Flowkick**, pick a **Bearer Auth** credential holding your Flowkick API key. Paste the key alone, without the word "Bearer".
-5. Pick your Slack credential and a channel in **Tell sales**.
+2. Pick your WhatsApp Trigger credential in **Incoming WhatsApp message**, and your WhatsApp credential in **send_quote_form**, **Reply to the customer** and **Apologise to the customer**.
+3. Pick your OpenRouter credential in **OpenRouter Chat Model**. The model is `anthropic/claude-haiku-5.5`; any chat model that can call tools will do.
+4. Pick your Airtable credential, base and table in **Save the lead**.
+5. Pick your Slack credential and a channel in **Tell sales**. The Slack app needs a bot token with `chat:write`, and the bot must be in the channel.
 6. Replace the home improvement wording in the agent's system message with your own business.
-7. Publish the workflow and send your number a WhatsApp message.
+7. Publish the workflow and send your number "Can I get a quote?".
+
+## If the Flow won't send
+
+`131009 … Parameter "flow_name" is invalid. Please check if the flow associated to this name belongs to your WhatsApp Business Account` means Meta looked for the Flow in a different account from the one you put it in.
+
+On a number with one Messaging account this doesn't happen. I hit it on a number that was linked to three, after connecting it to other services: the Flow had to be in one particular account, and neither the API Setup page nor the health check named the right one. If your number is linked to several accounts, publish the Flow in each until the send works.
 
 ## Limits
 
+- The Flow only goes out within 24 hours of the customer's last message.
 - Only one workflow per Meta app can have an active WhatsApp Trigger.
-- Only text messages and submitted Flows reach the agent. A picture (even with a caption), a voice note or a document gets no reply.
+- Only text messages and submitted Flows reach the agent. A picture, a voice note or a document gets no reply.
 - The memory is n8n's in-process window memory: it is lost when n8n restarts.
-- n8n with an AI agent and an MCP client needs more than 1 GB of memory. On a 1 GB machine mine started swapping within a few hours.
+- n8n with an AI agent needs more than 1 GB of memory. On a 1 GB machine mine started swapping within a few hours.
+- The form's options are fixed in its JSON. Changing a price means editing the Flow and publishing it again.
+
+## The Flowkick variant
+
+Disclosure: I build [Flowkick](https://flowkick.io). `whatsapp-lead-qualifier-flowkick.json` is the same workflow with the agent's tool swapped for Flowkick's MCP server. The difference is in the form: Flowkick's Flow reads the list of services and prices from the Airtable base each time it opens, and saves the lead itself, so nothing in the Flow has to be edited when the base changes. It needs a Flowkick account, which the workflow above does not.
 
 ## Licence
 
