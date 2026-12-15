@@ -23,14 +23,6 @@ The pictures at the top of each screen are optional and not in the JSON here: se
 5. The submitted Flow arrives at the same trigger as an `nfm_reply` message with the answers as JSON. The agent confirms the request.
 6. **Lead from the answers** sets a priority from the timing (Hot, Warm or Cold), **Save the lead** adds a row to Airtable, and **Tell sales** posts hot leads to Slack.
 
-Things that took a while to get right:
-
-- **The Flow is sent by name.** `flow_name` in the request body finds the Flow in the account of whichever number received the message, so there is no ID to paste into the workflow.
-- **No template to get approved.** The Flow goes out as a normal interactive message, which WhatsApp allows within 24 hours of the customer's last message. The customer has just written to you, so the window is always open.
-- **No second message after the Flow is sent.** The Flow arrives with its own message and button, so the agent answers `NO_REPLY` and **Anything to say?** drops it.
-- **No silence when the agent fails.** The agent's error output goes to **Apologise to the customer**.
-- **The agent tries again when asked again.** After three failed sends in one conversation it decided the form could not be sent and stopped calling the tool. One line in the system message fixed that.
-
 ## Setup
 
 ### 1. A WhatsApp number on your own Meta app
@@ -50,7 +42,7 @@ The services and their starting prices are in that JSON. Edit them there and pub
 
 #### Pictures on the screens (optional)
 
-The JSON here has no pictures, to keep it readable. A Flow takes a picture as base64 text inside the JSON: there is no upload button in Meta's editor. PNG or JPEG, 300 KB at most, three per screen at most. A wide, short picture works best: I used 800 by 300 pixels.
+The JSON here has no pictures, to keep it readable. A Flow takes a picture as base64 text inside the JSON; I didn't find an upload button in Meta's editor. PNG or JPEG, 300 KB at most, three per screen at most. A wide, short picture works best: I used 800 by 300 pixels.
 
 This adds one picture to the top of each screen and writes a new file:
 
@@ -110,6 +102,14 @@ On a number with one Messaging account this doesn't happen. I hit it on a number
 ## The Flowkick variant
 
 Disclosure: I build [Flowkick](https://flowkick.io). `whatsapp-lead-qualifier-flowkick.json` is the same workflow with the agent's tool swapped for Flowkick's MCP server. The difference is in the form: Flowkick's Flow reads the list of services and prices from the Airtable base each time it opens, and saves the lead itself, so nothing in the Flow has to be edited when the base changes. It needs a Flowkick account, which the workflow above does not.
+
+## A few technical notes
+
+- **The Flow is sent by name.** `flow_name` in the request body finds the Flow in the account of whichever number received the message, so there is no ID to paste into the workflow.
+- **No template to get approved.** The Flow goes out as a normal interactive message, which WhatsApp allows within 24 hours of the customer's last message. The customer has just written to you, so the window is always open.
+- **No second message after the Flow is sent.** The Flow arrives with its own message and button, so the agent answers `NO_REPLY` and **Anything to say?** drops it.
+- **No silence when the agent fails.** The agent's error output goes to **Apologise to the customer**.
+- **The agent tries again when asked again.** After three failed sends in one conversation it decided the form could not be sent and stopped calling the tool. One line in the system message fixed that.
 
 ## Licence
 
